@@ -1,0 +1,19 @@
+{
+  "name": "aura-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Aura: AI voice and omnichannel customer service SaaS",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run start:dev -w @aura/api",
+    "dev:web": "npm run dev -w @aura/web",
+    "build": "npm run build -w @aura/widget && npm run build -w @aura/api && npm run build -w @aura/web && npm run build -w @aura/site",
+    "test": "npm test -w @aura/api",
+    "db:migrate": "npm run db:migrate -w @aura/api",
+    "db:seed": "npm run db:seed -w @aura/api",
+    "dev:site": "npm run dev -w @aura/site"
+  }
+}

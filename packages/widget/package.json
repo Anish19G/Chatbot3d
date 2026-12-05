@@ -1,0 +1,15 @@
+{
+  "name": "@aura/widget",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Embeddable Aura web chat widget (one script tag, no dependencies)",
+  "scripts": {
+    "build": "vite build",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8",
+    "typescript": "^5.9.3"
+  }
+}

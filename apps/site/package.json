@@ -1,0 +1,30 @@
+{
+  "name": "@aura/site",
+  "version": "0.1.0",
+  "description": "Aura 3D marketing website (Next.js + React Three Fiber), with a live chatbot connected to the Aura platform",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "build:preview": "PREVIEW=1 next build",
+    "start": "npx serve out -l 3000",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "next": "^15.5.29",
+    "postprocessing": "^6.39.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "typescript": "^5.9.3"
+  },
+  "private": true
+}

@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/* Brand tokens, shared with the marketing site (warm coral core on ink). */
+@theme {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #16131c;
+  --color-ink-soft: #2a2532;
+  --color-coral: #ff6a3d;
+  --color-coral-deep: #e8461b;
+  --color-coral-soft: #fff0ea;
+  --color-paper: #f7f5f2;
+  --color-line: #e7e2dc;
+  --color-muted: #6f6860;
+  --color-signal: #2f6fed;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-paper text-ink antialiased; }
+
+:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
