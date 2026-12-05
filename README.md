@@ -1,4 +1,4 @@
-# Aura — AI voice and omnichannel customer service
+# Aura : AI voice and omnichannel customer service
 
 Aura gives any business one AI agent that answers **phone calls, SMS,
 WhatsApp and website chat** in a natural, human style, takes bookings and
