@@ -29,6 +29,11 @@ export class EventsService {
     this.bus.next({ orgId, type, data });
   }
 
+  /** Every event, for in-process listeners (e.g. owner alerts). */
+  all(): Observable<AppEvent> {
+    return this.bus.asObservable();
+  }
+
   /** Stream for one organization, shaped for Nest's @Sse(). */
   streamFor(orgId: string): Observable<{ type: string; data: Record<string, unknown> }> {
     return this.bus.pipe(

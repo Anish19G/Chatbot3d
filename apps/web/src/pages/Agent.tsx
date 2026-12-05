@@ -4,6 +4,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Agent } from "../lib/api";
+import { OwnerAlerts } from "../components/OwnerAlerts";
 import { Button, Card, ErrorText, Field, Input, PageHeader, Textarea } from "../components/ui";
 
 const DAYS = [
@@ -25,8 +26,10 @@ export function AgentPage() {
   const agent = agents?.[0];
   const [hours, setHours] = useState<Agent["businessHours"]>(null);
   const [saved, setSaved] = useState(false);
+  const [notifyOn, setNotifyOn] = useState<Agent["notifyOn"]>({ calls: true, tasks: true, handovers: true });
   useEffect(() => {
     setHours(agent?.businessHours ?? null);
+    if (agent?.notifyOn) setNotifyOn(agent.notifyOn);
   }, [agent]);
 
   const save = useMutation({
@@ -53,6 +56,9 @@ export function AgentPage() {
       voiceProvider,
       voiceId,
       businessHours: hours,
+      notifyPhone: f.notifyPhone || null,
+      notifyVia: f.notifyVia === "whatsapp" ? "whatsapp" : "sms",
+      notifyOn,
     });
   };
 
@@ -133,6 +139,8 @@ export function AgentPage() {
             </div>
           </div>
         </Card>
+
+        <OwnerAlerts agent={agent} notifyOn={notifyOn} onNotifyOn={setNotifyOn} />
 
         <ErrorText error={save.error} />
         <div className="flex items-center gap-3">

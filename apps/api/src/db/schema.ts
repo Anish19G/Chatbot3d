@@ -113,6 +113,15 @@ export const memberships = pgTable(
 /** Business hours per weekday, e.g. { mon: ["09:00","17:00"], sun: null }. */
 export type BusinessHours = Record<string, [string, string] | null>;
 
+export interface NotifyOn {
+  /** Summary after every call the AI handled. */
+  calls: boolean;
+  /** New booking or callback request from a chat or message. */
+  tasks: boolean;
+  /** The AI handed a conversation to the team. */
+  handovers: boolean;
+}
+
 export const agents = pgTable(
   "agents",
   {
@@ -133,6 +142,10 @@ export const agents = pgTable(
     /** Extra rules for when to hand over to a human. */
     handoverRules: text("handover_rules"),
     businessHours: jsonb("business_hours").$type<BusinessHours>(),
+    /** Owner alerts: summaries texted to the owner's own phone (E.164). */
+    notifyPhone: text("notify_phone"),
+    notifyVia: text("notify_via").$type<"sms" | "whatsapp">().notNull().default("sms"),
+    notifyOn: jsonb("notify_on").$type<NotifyOn>().notNull().default({ calls: true, tasks: true, handovers: true }),
     isDefault: boolean("is_default").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -335,6 +348,31 @@ export const actionItems = pgTable(
   (t) => [index("action_items_org_status_idx").on(t.orgId, t.status)],
 );
 
+/* ------------------------------------------------------- owner alerts */
+
+/** Every alert texted to a business owner (also shown in the dashboard). */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind").$type<"call" | "task" | "handover" | "test">().notNull(),
+    via: text("via").$type<"sms" | "whatsapp">().notNull(),
+    to: text("to").notNull(),
+    body: text("body").notNull(),
+    /** sent | simulated | failed */
+    status: text("status").notNull(),
+    error: text("error"),
+    /** What the alert is about, e.g. "call:<id>"; one alert per ref. */
+    ref: text("ref"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("notifications_org_idx").on(t.orgId, t.createdAt),
+    uniqueIndex("notifications_ref_uq").on(t.orgId, t.ref),
+  ],
+);
+
 /* -------------------------------------------- webhook log & idempotency */
 
 export const webhookEvents = pgTable(
@@ -384,6 +422,6 @@ export type ActionItem = typeof actionItems.$inferSelect;
 
 /** Used by the seed script to reset demo data. */
 export const ALL_TABLES_SQL = sql`
-  TRUNCATE usage_records, webhook_events, action_items, knowledge_chunks,
+  TRUNCATE notifications, usage_records, webhook_events, action_items, knowledge_chunks,
   knowledge_documents, calls, messages, conversations, contacts, channels,
   agents, memberships, users, organizations CASCADE`;

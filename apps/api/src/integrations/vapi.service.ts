@@ -80,10 +80,48 @@ export class VapiService {
       serverMessages: ["status-update", "tool-calls", "end-of-call-report"],
       server: {
         url: `${this.env.publicApiUrl}/webhooks/vapi`,
-        ...(this.env.vapi.credentialId ? { credentialId: this.env.vapi.credentialId } : {}),
+        // Proves webhooks come from Vapi: a Vapi credential if configured,
+        // otherwise the shared secret sent as a header on every request.
+        ...(this.env.vapi.credentialId
+          ? { credentialId: this.env.vapi.credentialId }
+          : this.env.vapi.webhookSecret
+            ? { headers: { "X-Vapi-Secret": this.env.vapi.webhookSecret } }
+            : {}),
       },
       metadata,
     };
+  }
+
+  /** Saves an assistant on Vapi (keeps the webhook secret server-side). Returns its id. */
+  async createAssistant(assistant: Record<string, unknown>): Promise<string> {
+    const res = await fetch(`${VAPI_API}/assistant`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.env.vapi.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(assistant),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = (await res.json().catch(() => ({}))) as { id?: string; message?: unknown };
+    if (!res.ok || !body.id) throw new Error(`Vapi assistant create failed (${res.status}): ${JSON.stringify(body.message ?? body)}`);
+    return body.id;
+  }
+
+  async deleteAssistant(id: string) {
+    await fetch(`${VAPI_API}/assistant/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${this.env.vapi.apiKey}` },
+      signal: AbortSignal.timeout(20_000),
+    }).catch(() => undefined);
+  }
+
+  /** Fetches one call from Vapi (status, analysis, artifact). */
+  async getCall(id: string): Promise<Record<string, unknown> | null> {
+    if (!this.env.vapi.apiKey) return null;
+    const res = await fetch(`${VAPI_API}/call/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${this.env.vapi.apiKey}` },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) throw new Error(`Vapi GET /call failed (${res.status})`);
+    return (await res.json()) as Record<string, unknown>;
   }
 
   /** Starts an outbound phone call. Returns Vapi's call id. */

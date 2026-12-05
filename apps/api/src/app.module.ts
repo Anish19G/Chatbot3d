@@ -10,6 +10,7 @@ import { CallsModule } from "./calls/calls.module.js";
 import { WebhooksModule } from "./webhooks/webhooks.module.js";
 import { WebchatModule } from "./webchat/webchat.module.js";
 import { AnalyticsModule } from "./analytics/analytics.module.js";
+import { NotificationsModule } from "./notifications/notifications.module.js";
 
 @Public()
 @Controller("health")
@@ -32,6 +33,7 @@ class HealthController {
     WebhooksModule,
     WebchatModule,
     AnalyticsModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
 })

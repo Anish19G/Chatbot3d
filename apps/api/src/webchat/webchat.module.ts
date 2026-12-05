@@ -18,7 +18,7 @@ import {
   Post,
   Query,
 } from "@nestjs/common";
-import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from "class-validator";
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from "class-validator";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { Public } from "../auth/auth.guard.js";
@@ -34,6 +34,8 @@ class SessionDto {
 class MessageDto {
   @IsUUID() visitorId: string;
   @IsString() @MinLength(1) @MaxLength(1000) text: string;
+  /** "voice": the reply will be read aloud, so use the spoken (phone) style. */
+  @IsOptional() @IsIn(["voice"]) mode?: "voice";
 }
 
 const WINDOW_MS = 60_000;
@@ -70,7 +72,12 @@ class WebchatController {
   async send(@Param("key") key: string, @Body() dto: MessageDto) {
     this.rateLimit(`${key}:${dto.visitorId}`);
     const channel = await this.channel(key);
-    const result = await this.conversations.handleInbound({ channel, from: dto.visitorId, body: dto.text });
+    const result = await this.conversations.handleInbound({
+      channel,
+      from: dto.visitorId,
+      body: dto.text,
+      style: dto.mode === "voice" ? "phone" : undefined,
+    });
     return {
       conversationStatus: result.conversation.status,
       reply: result.reply ? { id: result.reply.id, author: "ai", body: result.reply.body, createdAt: result.reply.createdAt } : null,

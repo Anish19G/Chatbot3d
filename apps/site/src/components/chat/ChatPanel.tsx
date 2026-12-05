@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatMode, Msg } from "@/lib/chat/useChat";
 import { platform } from "@/lib/platform";
 
-const QUICK = ["What are your hours?", "Book a check-up", "How much is a clean?", "Talk to a person"];
+const QUICK = ["What does Aura do?", "How do I connect my business?", "How do missed calls work?", "Book a demo"];
 
 type Props = {
   messages: Msg[];
@@ -24,8 +24,8 @@ type Props = {
 };
 
 const MODE_LABEL: Record<ChatMode, string> = {
-  unknown: "AI receptionist · online",
-  ai: "AI receptionist · live",
+  unknown: "Aura assistant · online",
+  ai: "Aura assistant · live",
   offline: "Offline demo · scripted replies",
 };
 

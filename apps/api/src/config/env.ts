@@ -26,6 +26,8 @@ export interface Env {
   publicApiUrl: string;
   /** Origins allowed to call the dashboard API (comma separated). */
   corsOrigins: string[];
+  /** Dashboard address used in links inside owner alerts. */
+  dashboardUrl: string;
 
   openai: {
     apiKey?: string;
@@ -50,6 +52,8 @@ export interface Env {
   };
   vapi: {
     apiKey?: string;
+    /** Public key for the browser Web SDK (dashboard voice test). Safe to expose. */
+    publicKey?: string;
     /** Shared secret Vapi sends as Bearer token or X-Vapi-Secret header. */
     webhookSecret?: string;
     /** Optional Vapi credential id attached to the server URL we give Vapi. */
@@ -75,6 +79,7 @@ export function loadEnv(): Env {
     jwtSecret,
     publicApiUrl: str("PUBLIC_API_URL", "http://localhost:4000").replace(/\/$/, ""),
     corsOrigins: (process.env.CORS_ORIGINS ?? "http://localhost:5173").split(",").map((s) => s.trim()),
+    dashboardUrl: (process.env.DASHBOARD_URL ?? (process.env.CORS_ORIGINS ?? "http://localhost:5173").split(",")[0].trim()).replace(/\/$/, ""),
     openai: {
       apiKey: opt("OPENAI_API_KEY"),
       model: process.env.OPENAI_MODEL ?? "gpt-6.2-sol",
@@ -97,6 +102,7 @@ export function loadEnv(): Env {
     },
     vapi: {
       apiKey: opt("VAPI_API_KEY"),
+      publicKey: opt("VAPI_PUBLIC_KEY"),
       webhookSecret: opt("VAPI_WEBHOOK_SECRET"),
       credentialId: opt("VAPI_CREDENTIAL_ID"),
       model: process.env.VAPI_MODEL ?? "gpt-4.1",

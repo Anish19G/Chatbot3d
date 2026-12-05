@@ -39,14 +39,15 @@ export class OrchestratorService {
     private readonly tools: ToolsService,
   ) {}
 
-  async reply(conversationId: string): Promise<AiReply> {
+  /** `style` overrides the channel's reply style, e.g. "phone" for spoken web chat. */
+  async reply(conversationId: string, opts: { style?: ChannelKind } = {}): Promise<AiReply> {
     const ctx = await this.loadContext(conversationId);
     const request: LlmRequest = {
       model: ctx.agent.model ?? undefined,
       instructions: buildInstructions({
         org: ctx.org,
         agent: ctx.agent,
-        channel: ctx.channel.type as ChannelKind,
+        channel: opts.style ?? (ctx.channel.type as ChannelKind),
         contact: ctx.contact,
         history: ctx.earlierSummaries,
       }),

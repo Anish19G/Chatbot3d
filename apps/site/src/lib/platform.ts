@@ -16,7 +16,7 @@ export const platform = {
   /** Where "Log in" / "Start free" send visitors. */
   dashboardUrl: (process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:5173").replace(/\/$/, ""),
   /** Name of the demo business shown in the chat header. */
-  demoBusinessName: process.env.NEXT_PUBLIC_DEMO_BUSINESS_NAME ?? "AI Chatbot",
+  demoBusinessName: process.env.NEXT_PUBLIC_DEMO_BUSINESS_NAME ?? "Aura",
 };
 
 export const webchatUrl = (path: string) =>

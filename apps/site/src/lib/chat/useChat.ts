@@ -31,7 +31,7 @@ export type Msg = {
 export type ChatMode = "unknown" | "ai" | "offline";
 type ConvStatus = "ai_active" | "handover" | "human_active" | "closed";
 
-const DEFAULT_GREETING = "Hi! I'm the virtual receptionist. How can I help?";
+const DEFAULT_GREETING = "Hi, I'm Ava from Aura. I can explain how Aura answers your business's calls and messages, and how to connect it. What kind of business do you run?";
 const POLL_MS = 3000;
 
 let counter = 0;

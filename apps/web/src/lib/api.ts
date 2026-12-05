@@ -117,6 +117,20 @@ export interface Agent {
   transferPhone: string | null;
   handoverRules: string | null;
   businessHours: Record<string, [string, string] | null> | null;
+  notifyPhone: string | null;
+  notifyVia: "sms" | "whatsapp";
+  notifyOn: { calls: boolean; tasks: boolean; handovers: boolean };
+}
+
+export interface OwnerAlert {
+  id: string;
+  kind: "call" | "task" | "handover" | "test";
+  via: "sms" | "whatsapp";
+  to: string;
+  body: string;
+  status: "sending" | "sent" | "simulated" | "failed";
+  error: string | null;
+  createdAt: string;
 }
 
 export interface KnowledgeDoc {

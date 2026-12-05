@@ -2,11 +2,11 @@
  * AI agent settings: persona, greeting, voice, model and handover rules.
  */
 import { Body, Controller, Get, Inject, Module, NotFoundException, Param, ParseUUIDPipe, Patch } from "@nestjs/common";
-import { IsObject, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from "class-validator";
+import { IsIn, IsObject, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from "class-validator";
 import { and, asc, eq } from "drizzle-orm";
 import { CurrentUser, Roles, type AuthUser } from "../auth/auth.guard.js";
 import { DB, type Database } from "../db/db.module.js";
-import { agents, type BusinessHours } from "../db/schema.js";
+import { agents, type BusinessHours, type NotifyOn } from "../db/schema.js";
 
 class UpdateAgentDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(40) name?: string;
@@ -22,6 +22,12 @@ class UpdateAgentDto {
   transferPhone?: string | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(4000) handoverRules?: string | null;
   @IsOptional() @IsObject() businessHours?: BusinessHours;
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Matches(/^\+[1-9]\d{7,14}$/, { message: "notifyPhone must be E.164, e.g. +61412345678" })
+  notifyPhone?: string | null;
+  @IsOptional() @IsIn(["sms", "whatsapp"]) notifyVia?: "sms" | "whatsapp";
+  @IsOptional() @IsObject() notifyOn?: NotifyOn;
 }
 
 @Controller("api/agents")

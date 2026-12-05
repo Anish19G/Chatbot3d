@@ -58,7 +58,7 @@ class AnalyticsController {
 
     const daily = await this.db.execute<{ day: string; conversations: number }>(sql`
       select to_char(d::date, 'YYYY-MM-DD') as day, count(c.id)::int as conversations
-      from generate_series(${since}::date, now()::date, interval '1 day') d
+      from generate_series((${since}::timestamptz)::date, now()::date, interval '1 day') d
       left join ${conversations} c on c.org_id = ${org} and c.created_at::date = d::date
       group by d order by d`);
 

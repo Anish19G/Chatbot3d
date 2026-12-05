@@ -26,6 +26,7 @@ import {
   type Conversation,
   type Message,
 } from "../db/schema.js";
+import type { ChannelKind } from "../ai/prompt.js";
 import { OrchestratorService } from "../ai/orchestrator.service.js";
 import { EventsService } from "../events/events.service.js";
 import { TwilioService } from "../integrations/twilio.service.js";
@@ -41,6 +42,8 @@ export interface InboundInput {
   body: string;
   externalId?: string;
   profileName?: string;
+  /** Reply style override, e.g. "phone" when web chat is spoken aloud. */
+  style?: ChannelKind;
 }
 
 export interface InboundResult {
@@ -84,7 +87,7 @@ export class ConversationsService {
       return { conversation, inbound };
     }
 
-    const ai = await this.orchestrator.reply(conversation.id);
+    const ai = await this.orchestrator.reply(conversation.id, { style: input.style });
     await this.usage.record(conversation.orgId, "ai_tokens", ai.tokens, conversation.id);
     const reply = await this.addMessage(conversation, {
       direction: "outbound",

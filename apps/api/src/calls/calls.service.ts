@@ -7,9 +7,10 @@
  * After:    Vapi -> end-of-call-report -> transcript, summary, recording, cost.
  * Outbound: dashboard -> startOutbound() -> Vapi POST /call.
  */
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, or } from "drizzle-orm";
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { and, desc, eq, gt, isNull, isNotNull, notInArray, or } from "drizzle-orm";
 import { DB, type Database } from "../db/db.module.js";
+import { ENV, type Env } from "../config/env.js";
 import {
   agents,
   calls,
@@ -18,6 +19,7 @@ import {
   conversations,
   messages,
   organizations,
+  webhookEvents,
   type Agent,
   type Channel,
   type Contact,
@@ -38,14 +40,18 @@ export interface VapiCall {
   phoneNumber?: { id?: string; number?: string };
   customer?: { number?: string; name?: string };
   metadata?: Record<string, string>;
+  assistant?: { metadata?: Record<string, string> };
+  assistantId?: string;
 }
 
 @Injectable()
-export class CallsService {
+export class CallsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(CallsService.name);
+  private syncTimer?: NodeJS.Timeout;
 
   constructor(
     @Inject(DB) private readonly db: Database,
+    @Inject(ENV) private readonly env: Env,
     private readonly vapi: VapiService,
     private readonly tools: ToolsService,
     private readonly orchestrator: OrchestratorService,
@@ -53,6 +59,59 @@ export class CallsService {
     private readonly events: EventsService,
     private readonly usage: UsageService,
   ) {}
+
+  /**
+   * Backup for the end-of-call webhook: every 30s, ask Vapi about calls that
+   * still look unfinished and save the ones that have ended. Needed when
+   * Vapi can't reach this API (e.g. running on localhost without a tunnel),
+   * and harmless otherwise: each report is saved only once.
+   */
+  onModuleInit() {
+    if (this.vapi.simulated || this.env.nodeEnv === "test") return;
+    this.syncTimer = setInterval(() => void this.syncUnfinishedCalls().catch((e) => this.logger.warn(`Vapi sync: ${e.message}`)), 30_000);
+    this.syncTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.syncTimer) clearInterval(this.syncTimer);
+  }
+
+  async syncUnfinishedCalls() {
+    const open = await this.db
+      .select({ vapiCallId: calls.vapiCallId })
+      .from(calls)
+      .where(
+        and(
+          isNotNull(calls.vapiCallId),
+          notInArray(calls.status, ["ended", "simulated"]),
+          gt(calls.createdAt, new Date(Date.now() - 2 * 86_400_000)),
+        ),
+      )
+      .limit(20);
+    for (const { vapiCallId } of open) {
+      if (!vapiCallId || /^(sim-|demo-)/.test(vapiCallId)) continue;
+      const remote = await this.vapi.getCall(vapiCallId);
+      if (!remote || remote.status !== "ended") continue;
+      // Same dedupe key as the webhook, so a late webhook isn't saved twice.
+      const first = await this.db
+        .insert(webhookEvents)
+        .values({ provider: "vapi", eventType: "end-of-call-report", externalId: `${vapiCallId}:eocr`, payload: { callId: vapiCallId, via: "sync" } })
+        .onConflictDoNothing()
+        .returning({ id: webhookEvents.id });
+      if (!first.length) continue;
+      const r = remote as EndOfCallReport & { messages?: unknown; transcript?: string; recordingUrl?: string };
+      await this.saveEndOfCallReport(remote as unknown as VapiCall, {
+        endedReason: r.endedReason,
+        startedAt: r.startedAt,
+        endedAt: r.endedAt,
+        cost: r.cost,
+        analysis: r.analysis,
+        recordingUrl: r.recordingUrl,
+        artifact: r.artifact ?? { transcript: r.transcript, messages: r.messages as NonNullable<EndOfCallReport["artifact"]>["messages"] },
+      });
+      this.logger.log(`Saved ended call ${vapiCallId} from Vapi (webhook not received).`);
+    }
+  }
 
   list(orgId: string) {
     return this.db
@@ -203,12 +262,88 @@ export class CallsService {
     return { ...row, simulated: result.simulated };
   }
 
+  /* -------------------------------------------------- browser voice test */
+
+  /**
+   * Prepares a voice test from the dashboard: the browser starts the call with
+   * Vapi's Web SDK using this assistant, then attaches Vapi's call id. Needs
+   * no phone number; tools and the end-of-call report reach us by webhook.
+   */
+  async startWebTest(orgId: string) {
+    if (!this.env.vapi.publicKey || !this.env.vapi.apiKey) {
+      throw new BadRequestException("Add VAPI_API_KEY and VAPI_PUBLIC_KEY to apps/api/.env, then restart the API.");
+    }
+    const [channel] = await this.db
+      .select()
+      .from(channels)
+      .where(and(eq(channels.orgId, orgId), eq(channels.enabled, true), or(eq(channels.type, "phone"), eq(channels.type, "webchat"))))
+      .orderBy(desc(eq(channels.type, "phone")))
+      .limit(1);
+    if (!channel) throw new BadRequestException("Add a phone or website chat channel first");
+
+    const TEST_NAME = "Voice test (browser)";
+    let [contact] = await this.db
+      .select()
+      .from(contacts)
+      .where(and(eq(contacts.orgId, orgId), eq(contacts.name, TEST_NAME)));
+    if (!contact) [contact] = await this.db.insert(contacts).values({ orgId, name: TEST_NAME }).returning();
+
+    const { agent, org } = await this.agentFor(channel);
+    const [conversation] = await this.db
+      .insert(conversations)
+      .values({ orgId, contactId: contact.id, channelId: channel.id, agentId: agent.id })
+      .returning();
+    const [row] = await this.db
+      .insert(calls)
+      .values({ orgId, conversationId: conversation.id, channelId: channel.id, direction: "inbound", purpose: "Browser voice test", status: "queued" })
+      .returning();
+
+    // The test caller is anonymous: no contact details or history in the prompt.
+    const instructions = buildInstructions({ org, agent, channel: "phone", contact: { ...contact, name: null }, history: [] });
+    const assistant = this.vapi.buildAssistant({
+      agent,
+      instructions,
+      firstMessage: agent.greeting,
+      metadata: { orgId, conversationId: conversation.id, callRowId: row.id },
+    });
+    // Saved on Vapi rather than sent to the browser, so the webhook secret
+    // never leaves the server. Deleted again when the call ends.
+    const assistantId = await this.vapi.createAssistant({ ...assistant, name: `Aura web test ${row.id.slice(0, 8)}` });
+    return { callId: row.id, publicKey: this.env.vapi.publicKey, assistantId };
+  }
+
+  /** Links the browser call's Vapi id to the call row made by startWebTest(). */
+  async attachWebTest(orgId: string, callRowId: string, vapiCallId: string) {
+    const [row] = await this.db
+      .update(calls)
+      .set({ vapiCallId, status: "in-progress", startedAt: new Date() })
+      .where(and(eq(calls.orgId, orgId), eq(calls.id, callRowId), isNull(calls.vapiCallId)))
+      .returning();
+    if (!row) throw new NotFoundException("Test call not found or already linked");
+    this.events.publish(orgId, "call.updated", { id: row.id, status: row.status, direction: "inbound" });
+    return { ok: true };
+  }
+
+  /**
+   * A webhook can arrive before the browser attaches the call id. Web test
+   * assistants carry callRowId in metadata, so link the row here as well.
+   */
+  private async claimWebCall(call: VapiCall) {
+    const callRowId = call.assistant?.metadata?.callRowId ?? call.metadata?.callRowId;
+    if (!callRowId || !/^[0-9a-f-]{36}$/i.test(callRowId)) return;
+    await this.db
+      .update(calls)
+      .set({ vapiCallId: call.id })
+      .where(and(eq(calls.id, callRowId), isNull(calls.vapiCallId)));
+  }
+
   /* --------------------------------------------------- during and after */
 
   async runToolCalls(
     call: VapiCall,
     toolCalls: { id: string; function: { name: string; arguments: unknown } }[],
   ) {
+    await this.claimWebCall(call);
     const ctx = await this.contextForCall(call);
     const results = [];
     for (const tc of toolCalls) {
@@ -227,16 +362,20 @@ export class CallsService {
   async updateStatus(call: VapiCall, status: string) {
     const patch: Partial<typeof calls.$inferInsert> = { status };
     if (status === "in-progress") patch.startedAt = new Date();
+    await this.claimWebCall(call);
     const [row] = await this.db.update(calls).set(patch).where(eq(calls.vapiCallId, call.id)).returning();
     if (row) this.events.publish(row.orgId, "call.updated", { id: row.id, status });
   }
 
   async saveEndOfCallReport(call: VapiCall, report: EndOfCallReport) {
+    await this.claimWebCall(call);
     const [row] = await this.db.select().from(calls).where(eq(calls.vapiCallId, call.id));
     if (!row) {
       this.logger.warn(`end-of-call-report for unknown call ${call.id}`);
       return;
     }
+    // Browser test assistants are single-use.
+    if (row.purpose === "Browser voice test" && call.assistantId) await this.vapi.deleteAssistant(call.assistantId);
     const started = report.startedAt ? new Date(report.startedAt) : row.startedAt;
     const ended = report.endedAt ? new Date(report.endedAt) : new Date();
     const duration =

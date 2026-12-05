@@ -15,6 +15,13 @@
       "when": 1795659892724,
       "tag": "0001_initial_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796510493590,
+      "tag": "0002_owner_alerts",
+      "breakpoints": true
     }
   ]
 }

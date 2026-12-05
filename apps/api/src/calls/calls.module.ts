@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Post } from "@nestjs/common";
+import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import { IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from "class-validator";
 import { AiModule } from "../ai/ai.module.js";
 import { ConversationsModule } from "../conversations/conversations.module.js";
@@ -12,6 +12,10 @@ class OutboundCallDto {
   @IsOptional() @IsUUID() channelId?: string;
 }
 
+class AttachDto {
+  @IsString() @MinLength(5) @MaxLength(100) vapiCallId: string;
+}
+
 @Controller("api/calls")
 class CallsController {
   constructor(private readonly calls: CallsService) {}
@@ -19,6 +23,19 @@ class CallsController {
   @Get()
   list(@CurrentUser() u: AuthUser) {
     return this.calls.list(u.orgId);
+  }
+
+  /** Browser voice test: returns the assistant for Vapi's Web SDK. */
+  @Roles("owner", "admin")
+  @Post("web-test")
+  webTest(@CurrentUser() u: AuthUser) {
+    return this.calls.startWebTest(u.orgId);
+  }
+
+  @Roles("owner", "admin")
+  @Post("web-test/:id/attach")
+  attachWebTest(@CurrentUser() u: AuthUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: AttachDto) {
+    return this.calls.attachWebTest(u.orgId, id, dto.vapiCallId);
   }
 
   @Roles("owner", "admin")
