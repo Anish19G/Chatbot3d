@@ -12,6 +12,7 @@ import { VapiService } from "./integrations/vapi.service.js";
 import { LLM_PROVIDER, type LlmProvider } from "./ai/llm.types.js";
 import { ClaudeProvider } from "./ai/claude.provider.js";
 import { OpenAiProvider } from "./ai/openai.provider.js";
+import { GeminiProvider } from "./ai/gemini.provider.js";
 import { SimulatedProvider } from "./ai/simulated.provider.js";
 
 @Global()
@@ -24,12 +25,31 @@ import { SimulatedProvider } from "./ai/simulated.provider.js";
       inject: [ENV],
       useFactory: (env: Env): LlmProvider => {
         const log = new Logger("AI");
+        const openai = env.openai.apiKey
+          ? new OpenAiProvider(env.openai.apiKey, env.openai.model, env.openai.embeddingModel)
+          : undefined;
+        const gemini = env.gemini.apiKey
+          ? new GeminiProvider(env.gemini.apiKey, env.gemini.model, env.gemini.embeddingModel)
+          : undefined;
+        // Search needs real embeddings; Claude has none, so borrow OpenAI's or Gemini's.
+        const embedder = openai ?? gemini;
+        const embedName = openai ? `OpenAI ${env.openai.embeddingModel}` : `Gemini ${env.gemini.embeddingModel}`;
         if (env.anthropic.apiKey) {
-          log.log(`Using Claude (${env.anthropic.model}, effort ${env.anthropic.effort}).`);
-          return new ClaudeProvider(env.anthropic.apiKey, env.anthropic.model, env.anthropic.effort);
+          log.log(
+            `Using Claude (${env.anthropic.model}, effort ${env.anthropic.effort}) for replies; ` +
+              (embedder ? `${embedName} for knowledge search.` : "word-match knowledge search (set OPENAI_API_KEY or GEMINI_API_KEY for meaning-based search)."),
+          );
+          return new ClaudeProvider(env.anthropic.apiKey, env.anthropic.model, env.anthropic.effort, embedder);
         }
-        if (env.openai.apiKey) return new OpenAiProvider(env.openai.apiKey, env.openai.model, env.openai.embeddingModel);
-        log.warn("No ANTHROPIC_API_KEY or OPENAI_API_KEY set: using the simulated AI provider.");
+        if (openai) {
+          log.log(`Using OpenAI (${env.openai.model}) for replies and ${env.openai.embeddingModel} for knowledge search.`);
+          return openai;
+        }
+        if (gemini) {
+          log.log(`Using Gemini (${env.gemini.model}) for replies and ${env.gemini.embeddingModel} for knowledge search.`);
+          return gemini;
+        }
+        log.warn("No ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY set: using the simulated AI provider.");
         return new SimulatedProvider();
       },
     },

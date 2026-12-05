@@ -83,6 +83,22 @@ export class KnowledgeService {
     await this.db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, id));
   }
 
+  /**
+   * Re-indexes every document of an organization. Needed after switching
+   * between simulated and real embeddings: old vectors don't match new ones.
+   */
+  async reindexAll(orgId: string) {
+    const docs = await this.db
+      .select({ id: knowledgeDocuments.id, title: knowledgeDocuments.title, content: knowledgeDocuments.content })
+      .from(knowledgeDocuments)
+      .where(eq(knowledgeDocuments.orgId, orgId));
+    for (const d of docs) {
+      await this.db.update(knowledgeDocuments).set({ status: "processing", error: null }).where(eq(knowledgeDocuments.id, d.id));
+      await this.index(orgId, d.id, d.title, d.content);
+    }
+    return { documents: docs.length };
+  }
+
   private async index(orgId: string, documentId: string, title: string, content: string) {
     try {
       const pieces = chunkText(content).map((c) => `${title}\n${c}`);
@@ -124,6 +140,6 @@ export class KnowledgeService {
       .limit(k);
     return rows
       .map((r) => ({ ...r, similarity: Number(r.similarity) }))
-      .filter((r) => r.similarity >= (this.llm.name === "simulated" ? MIN_SIMILARITY.simulated : MIN_SIMILARITY.real));
+      .filter((r) => r.similarity >= (this.llm.embeddings === "simulated" ? MIN_SIMILARITY.simulated : MIN_SIMILARITY.real));
   }
 }

@@ -45,6 +45,8 @@ export interface LlmRequest {
 
 export interface LlmProvider {
   readonly name: string;
+  /** "real" = semantic embeddings (OpenAI); "simulated" = hashed bag of words. */
+  readonly embeddings: "real" | "simulated";
   /** First model call for a turn. */
   start(req: LlmRequest): Promise<LlmStep>;
   /** Send tool results back and get the next step. */

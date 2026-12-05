@@ -13,6 +13,7 @@ import type { ChatTurn, LlmProvider, LlmRequest, LlmStep, ToolCall, ToolDefiniti
 
 export class OpenAiProvider implements LlmProvider {
   readonly name = "openai";
+  readonly embeddings = "real" as const;
   private readonly client: OpenAI;
 
   constructor(

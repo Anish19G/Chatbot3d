@@ -37,6 +37,11 @@ export interface Env {
     model: string;
     effort: "low" | "medium" | "high" | "xhigh" | "max";
   };
+  gemini: {
+    apiKey?: string;
+    model: string;
+    embeddingModel: string;
+  };
   twilio: {
     accountSid?: string;
     authToken?: string;
@@ -79,6 +84,11 @@ export function loadEnv(): Env {
       apiKey: opt("ANTHROPIC_API_KEY"),
       model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5",
       effort: effortOf(process.env.ANTHROPIC_EFFORT),
+    },
+    gemini: {
+      apiKey: opt("GEMINI_API_KEY"),
+      model: process.env.GEMINI_MODEL ?? "gemini-3.1-flash-lite",
+      embeddingModel: process.env.GEMINI_EMBEDDING_MODEL ?? "gemini-embedding-001",
     },
     twilio: {
       accountSid: opt("TWILIO_ACCOUNT_SID"),

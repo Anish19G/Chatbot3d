@@ -16,6 +16,7 @@ const PHONE_RE = /(\+?\d[\d\s-]{7,}\d)/;
 
 export class SimulatedProvider implements LlmProvider {
   readonly name = "simulated";
+  readonly embeddings = "simulated" as const;
 
   async start(req: LlmRequest): Promise<LlmStep> {
     const last = [...req.history].reverse().find((t) => t.role === "user")?.content ?? "";

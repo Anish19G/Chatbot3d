@@ -45,6 +45,13 @@ export class KnowledgeController {
     return { ok: true };
   }
 
+  /** Re-indexes every document, e.g. after adding an OpenAI key. */
+  @Roles("owner", "admin")
+  @Post("reindex")
+  reindex(@CurrentUser() u: AuthUser) {
+    return this.knowledge.reindexAll(u.orgId);
+  }
+
   /** Lets the business test what the AI would find for a question. */
   @Post("search")
   search(@CurrentUser() u: AuthUser, @Body() dto: SearchDto) {

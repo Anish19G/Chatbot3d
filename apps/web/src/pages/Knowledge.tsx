@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Plus, Search, Trash2 } from "lucide-react";
+import { FileText, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { api, type KnowledgeDoc } from "../lib/api";
 import { Button, Card, Empty, ErrorText, Field, Input, Modal, PageHeader, Textarea, cx, timeAgo } from "../components/ui";
 
@@ -13,6 +13,11 @@ export function KnowledgePage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["knowledge"] }),
   });
 
+  const reindex = useMutation({
+    mutationFn: () => api<{ documents: number }>("/api/knowledge/reindex", { method: "POST" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+
   const open = async (d: KnowledgeDoc) => setEditing(await api<KnowledgeDoc>(`/api/knowledge/${d.id}`));
 
   return (
@@ -20,7 +25,22 @@ export function KnowledgePage() {
       <PageHeader
         title="Knowledge"
         subtitle="What your AI knows. It answers questions about your business only from these documents."
-        actions={<Button onClick={() => setEditing("new")}><Plus size={16} /> Add document</Button>}
+        actions={
+          <>
+            {!!data?.length && (
+              <Button
+                variant="secondary"
+                disabled={reindex.isPending}
+                title="Rebuild search for every document. Use after adding or changing an AI key."
+                onClick={() => reindex.mutate()}
+              >
+                <RefreshCw size={16} className={reindex.isPending ? "animate-spin" : undefined} />
+                {reindex.isPending ? "Re-indexing…" : reindex.isSuccess ? "Re-indexed" : "Re-index all"}
+              </Button>
+            )}
+            <Button onClick={() => setEditing("new")}><Plus size={16} /> Add document</Button>
+          </>
+        }
       />
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card>
